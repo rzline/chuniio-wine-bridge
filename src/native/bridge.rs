@@ -5,6 +5,7 @@
 
 use super::led::led_output_reports;
 use super::{open_hid, OpenHid};
+use crate::web::WebBridge;
 use anyhow::{ensure, Result};
 use chuni_bridge_probe::{led_packets, parse_report, InputWriter, LedState, Snapshot, SOURCE_HID};
 use std::{
@@ -22,9 +23,12 @@ pub struct BridgeOptions {
     pub duration_secs: u64,
     pub retry_ms: u64,
     pub report_timeout_ms: u64,
-    /// Forward LED publications from the SHM LED region to the device.
     pub leds: bool,
     pub trace: bool,
+    /// Expose ws://127.0.0.1:{web_port}/chuni for WebSekai/chuni-keyboard clients.
+    pub web: bool,
+    pub web_port: u16,
+    pub web_origin: Option<String>,
 }
 
 /// Device health is separate from process liveness: publishing heartbeats must
@@ -166,6 +170,14 @@ pub fn run_bridge(options: BridgeOptions, running: &AtomicBool) -> Result<()> {
         trace: options.trace,
         finished: false,
     };
+    let mut web = if options.web {
+        Some(WebBridge::bind(
+            options.web_port,
+            options.web_origin.as_deref(),
+        )?)
+    } else {
+        None
+    };
     publisher.publish();
     println!(
         "bridge source=hid path={} session={session} interface=2 retry_ms={} report_timeout_ms={} leds={}",
@@ -306,6 +318,9 @@ pub fn run_bridge(options: BridgeOptions, running: &AtomicBool) -> Result<()> {
         if last_publish.elapsed() >= HEARTBEAT_INTERVAL {
             publisher.publish();
             last_publish = Instant::now();
+        }
+        if let Some(server) = web.as_mut() {
+            server.poll(&publisher.input.snapshot, &publisher.writer);
         }
     }
     drop(opened);

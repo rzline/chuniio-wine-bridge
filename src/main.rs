@@ -13,6 +13,8 @@ use std::{
 #[cfg(target_os = "linux")]
 mod native;
 #[cfg(target_os = "linux")]
+mod web;
+#[cfg(target_os = "linux")]
 use native::LedPatternArgs;
 
 #[cfg(windows)]
@@ -89,6 +91,16 @@ enum Command {
         /// Log each published input snapshot for cross-process verification; no card data.
         #[arg(long)]
         trace: bool,
+        /// Also expose the WebSekai/chuni-keyboard WebSocket adapter on loopback.
+        #[arg(long)]
+        web: bool,
+        /// Local WebSocket port used with --web.
+        #[arg(long, default_value_t = web::DEFAULT_PORT, value_parser = clap::value_parser!(u16).range(1..=65_535))]
+        web_port: u16,
+        /// Permit browser clients from this exact Origin (e.g. https://example.org).
+        /// Requests with an Origin are rejected unless it matches.
+        #[arg(long)]
+        web_origin: Option<String>,
     },
     /// Send a calibration LED pattern DIRECTLY to interface 2 (writes HID output).
     #[cfg(target_os = "linux")]
@@ -329,6 +341,9 @@ fn run() -> Result<()> {
             report_timeout_ms,
             no_leds,
             trace,
+            web,
+            web_port,
+            web_origin,
         } => native::run_bridge(
             native::BridgeOptions {
                 path,
@@ -338,6 +353,9 @@ fn run() -> Result<()> {
                 report_timeout_ms,
                 leds: !no_leds,
                 trace,
+                web,
+                web_port,
+                web_origin,
             },
             &running,
         ),

@@ -418,6 +418,12 @@ impl InputWriter {
     pub fn led(&self) -> Option<LedState> {
         self.region().led()
     }
+
+    /// Publish LEDs from the local WebSocket adapter while retaining the
+    /// bridge's single input-writer mapping and file lock.
+    pub fn publish_led(&self, led: &LedState) {
+        self.region().publish_led(led);
+    }
 }
 
 #[cfg(target_os = "linux")]
